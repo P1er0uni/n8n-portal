@@ -1,0 +1,223 @@
+// Registro de ejecuciones (logs). Mock + sesión, persistido en localStorage
+// para que las ejecuciones del dashboard aparezcan en la página /logs.
+// v0.2+: reemplazar por el historial real de ejecuciones de n8n.
+
+import { getAutomationSteps } from "@/lib/automation/seed";
+
+export type LogStatus = "success" | "error" | "canceled" | "running";
+export type Trigger = "manual" | "automatico";
+
+export interface LogStep {
+  label: string;
+  status: "done" | "error" | "skipped";
+}
+
+export interface LogEntry {
+  id: string;
+  automationId: string;
+  automationName: string;
+  category: string;
+  trigger: Trigger;
+  status: LogStatus;
+  startedAt: number;
+  durationSec: number;
+  params: Record<string, string>;
+  message: string;
+  steps: LogStep[];
+}
+
+const STORAGE_KEY = "n8n-portal-logs";
+
+export function createLogId(): string {
+  return "exec_" + Math.random().toString(36).slice(2, 10);
+}
+
+function stepsFor(
+  automationId: string,
+  failedAt?: number,
+  onlyDoneUpTo?: number,
+): LogStep[] {
+  const labels = getAutomationSteps(automationId);
+  return labels.map((label, i) => {
+    if (failedAt !== undefined) {
+      if (i < failedAt) return { label, status: "done" };
+      if (i === failedAt) return { label, status: "error" };
+      return { label, status: "skipped" };
+    }
+    if (onlyDoneUpTo !== undefined) {
+      return { label, status: i <= onlyDoneUpTo ? "done" : "skipped" };
+    }
+    return { label, status: "done" };
+  });
+}
+
+// Historial de ejemplo precargado (relativo a "ahora")
+function seedLogs(): LogEntry[] {
+  const now = Date.now();
+  const H = 3_600_000;
+  const D = 24 * H;
+  return [
+    {
+      id: "exec_a1f93c2e",
+      automationId: "reporte-ventas",
+      automationName: "Reporte de ventas diario",
+      category: "Reportes",
+      trigger: "automatico",
+      status: "success",
+      startedAt: now - 3 * H,
+      durationSec: 6.1,
+      params: {},
+      message: "Reporte enviado a 3 destinatarios",
+      steps: stepsFor("reporte-ventas"),
+    },
+    {
+      id: "exec_b7d41a90",
+      automationId: "generar-facturas",
+      automationName: "Generación de facturas",
+      category: "Finanzas",
+      trigger: "automatico",
+      status: "error",
+      startedAt: now - 5 * H,
+      durationSec: 3.2,
+      params: { mes: "Noviembre", cliente: "" },
+      message: "Fallo al emitir la factura #2291: el cliente no tiene RFC registrado.",
+      steps: stepsFor("generar-facturas", 2),
+    },
+    {
+      id: "exec_c92e6b17",
+      automationId: "correo-masivo",
+      automationName: "Envío de correo masivo",
+      category: "Comunicaciones",
+      trigger: "manual",
+      status: "success",
+      startedAt: now - 26 * H,
+      durationSec: 8.4,
+      params: { asunto: "Novedades de noviembre", lista: "Clientes" },
+      message: "1,240 correos enviados · 0 rebotes",
+      steps: stepsFor("correo-masivo"),
+    },
+    {
+      id: "exec_d3a8f502",
+      automationId: "backup-db",
+      automationName: "Backup de base de datos",
+      category: "Mantenimiento",
+      trigger: "automatico",
+      status: "success",
+      startedAt: now - D - 3 * H,
+      durationSec: 9.0,
+      params: {},
+      message: "Respaldo de 4.2 GB subido a la nube",
+      steps: stepsFor("backup-db"),
+    },
+    {
+      id: "exec_e5c17d84",
+      automationId: "limpiar-logs",
+      automationName: "Limpieza de logs antiguos",
+      category: "Mantenimiento",
+      trigger: "automatico",
+      status: "success",
+      startedAt: now - 2 * D,
+      durationSec: 5.0,
+      params: {},
+      message: "12.4 GB liberados",
+      steps: stepsFor("limpiar-logs"),
+    },
+    {
+      id: "exec_f81b20a6",
+      automationId: "sincronizar-inventario",
+      automationName: "Sincronizar inventario",
+      category: "Sincronización",
+      trigger: "manual",
+      status: "success",
+      startedAt: now - 2 * D - 4 * H,
+      durationSec: 7.3,
+      params: { bodega: "Central", fechaCorte: "2026-11-24" },
+      message: "1,830 SKUs sincronizados",
+      steps: stepsFor("sincronizar-inventario"),
+    },
+    {
+      id: "exec_a0d5c731",
+      automationId: "generar-facturas",
+      automationName: "Generación de facturas",
+      category: "Finanzas",
+      trigger: "manual",
+      status: "canceled",
+      startedAt: now - 3 * D,
+      durationSec: 1.1,
+      params: { mes: "Octubre", cliente: "ACME S.A." },
+      message: "Cancelada por el usuario",
+      steps: stepsFor("generar-facturas", undefined, 0),
+    },
+    {
+      id: "exec_b2e4f918",
+      automationId: "correo-masivo",
+      automationName: "Envío de correo masivo",
+      category: "Comunicaciones",
+      trigger: "automatico",
+      status: "error",
+      startedAt: now - 3 * D - 2 * H,
+      durationSec: 2.0,
+      params: { asunto: "Promo fin de mes", lista: "Prospectos" },
+      message: "La lista de destinatarios está vacía.",
+      steps: stepsFor("correo-masivo", 0),
+    },
+  ];
+}
+
+export function loadLogs(): LogEntry[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LogEntry[];
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // almacenamiento no disponible o corrupto → usar semilla
+  }
+  const seeded = seedLogs();
+  saveLogs(seeded);
+  return seeded;
+}
+
+export function saveLogs(logs: LogEntry[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(logs));
+  } catch {
+    // sin persistencia
+  }
+}
+
+// ---- Store observable para useSyncExternalStore ----
+const EMPTY: LogEntry[] = [];
+let cached: LogEntry[] | null = null;
+const listeners = new Set<() => void>();
+
+export function subscribeLogs(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+export function getLogsSnapshot(): LogEntry[] {
+  if (cached === null) {
+    cached = typeof window === "undefined" ? EMPTY : loadLogs();
+  }
+  return cached;
+}
+
+export function getLogsServerSnapshot(): LogEntry[] {
+  return EMPTY;
+}
+
+function emit(): void {
+  listeners.forEach((l) => l());
+}
+
+export function appendLog(entry: LogEntry): void {
+  const next = [entry, ...getLogsSnapshot()];
+  cached = next;
+  saveLogs(next);
+  emit();
+}
+

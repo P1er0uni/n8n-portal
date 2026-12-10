@@ -1,0 +1,555 @@
+{
+  "id": "Fase3Ejecutar001",
+  "name": "Control Topes - FASE 3 Ejecutar Aprobadas (manual)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f3-0001",
+      "name": "Probar Fase 3 (ejecutar aprobadas)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "path": "fase3-aprobar",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "f3-wh",
+      "name": "Webhook (Front)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        320
+      ],
+      "webhookId": "whfase3aprobar01"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT id,run_id,codigo,control,nombre,cantidad,lineas,estado_sistema,DATE_FORMAT(fecha_desde,'%Y-%m-%d') AS fecha_desde,DATE_FORMAT(fecha_hasta,'%Y-%m-%d') AS fecha_hasta,cliente,usuario_asignado,prioridad,observacion,generar_remedy FROM PROPUESTAS WHERE accion='APROBADO' ORDER BY codigo;",
+        "options": {}
+      },
+      "id": "f3-0002",
+      "name": "Leer Aprobadas",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        300,
+        320
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-a",
+              "leftValue": "={{ $json.estado_sistema }}",
+              "rightValue": "ALERTADO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3-0003",
+      "name": "¿ALERTADO?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        540,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s-para",
+              "name": "para",
+              "type": "string",
+              "value": "soportecbio@claro.com.pe, perezmigl@hitss.com, perezrj@hitss.com"
+            },
+            {
+              "id": "s-cc",
+              "name": "cc",
+              "type": "string",
+              "value": "noroncoy@claro.com.pe, josue.balarezo@claro.com.pe, dds@claro.com.pe"
+            },
+            {
+              "id": "s-asunto",
+              "name": "asunto",
+              "type": "string",
+              "value": "=TI - Mesa de Control [DDS - Roaming] - {{ $json.nombre }} ({{ $json.fecha_desde }} a {{ $json.fecha_hasta }})"
+            },
+            {
+              "id": "s-cuerpo",
+              "name": "cuerpo_html",
+              "type": "string",
+              "value": "=<p>[{{ $json.codigo }}]</p><p>Estimados,</p><p>{{ $json.nombre }} configurado <b>true</b> en BSCSIX sin provisión en CBIO (PO TarifaGeneralVigente).</p><p>Periodo: <b>{{ $json.fecha_desde }} a {{ $json.fecha_hasta }}</b></p><p>Base afectada: <b>{{ $json.cantidad }} líneas</b></p><p>Líneas: {{ $json.lineas }}</p><p>Saludos cordiales.</p>"
+            },
+            {
+              "id": "s-remedy",
+              "name": "generar_remedy",
+              "type": "number",
+              "value": "={{ Number($json.generar_remedy) }}"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "f3-0004",
+      "name": "Preparar Correo",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        800,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {
+          "ccEmail": "={{ $json.cc }}"
+        }
+      },
+      "id": "f3-0005",
+      "name": "Enviar Correo (Mailpit)",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1080,
+        60
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/front/registro",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ codigo: $json.codigo, control: $json.control, estado: 'ALERTADO', cantidad: $json.cantidad, periodo: $json.fecha_desde + ' a ' + $json.fecha_hasta, cliente: $json.cliente, usuario_asignado: $json.usuario_asignado, prioridad: $json.prioridad, observacion: $json.observacion }) }}",
+        "options": {}
+      },
+      "id": "f3-0007",
+      "name": "Registrar Front (ALERTADO)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-r",
+              "leftValue": "={{ Number($json.generar_remedy) }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3-0016",
+      "name": "¿Generar Remedy?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/remedy/incidents",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ codigo: $json.codigo, control: $json.control, cantidad: $json.cantidad, periodo: $json.fecha_desde + ' a ' + $json.fecha_hasta, cliente: $json.cliente, usuario_asignado: $json.usuario_asignado, prioridad: $json.prioridad, observacion: $json.observacion, resumen: 'DDS - Roaming - ' + $json.control + ' activo en BSCSIX y no provisionado en CBIO', categoria_operativa: 'DESEMPENO DE SISTEMAS / PROVISION / ROAMING', producto: 'MOVIL', servicio: 'TI_Postventa', impacto: '2-Significativo/Amplio', urgencia: '2-Alta', grupo: 'BACK OFFICE CBIO', proveedor: 'HITSS SUPPORT' }) }}",
+        "options": {}
+      },
+      "id": "f3-0006",
+      "name": "Crear Ticket Remedy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f3-0017",
+      "name": "Sin Remedy",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3001/front/registro",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ codigo: $json.codigo, control: $json.control, estado: 'NO ALERTADO', cantidad: 0, periodo: $json.fecha_desde + ' a ' + $json.fecha_hasta, cliente: $json.cliente, usuario_asignado: $json.usuario_asignado }) }}",
+        "options": {}
+      },
+      "id": "f3-0008",
+      "name": "Registrar Front (NO ALERTADO)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const matriz = [\n  { nivel: 1, nombre: 'Jhoy Inga Linares', cargo: 'Analista de Desempeño de Sistemas', tel: '994974093', correo: 'jinga.hitss@claro.com.pe' },\n  { nivel: 2, nombre: 'Lucia Manta Damián', cargo: 'Supervisor de Servicio', tel: '986307278', correo: 'lmanta.hitss@claro.com.pe' },\n  { nivel: 3, nombre: 'Noelia Torres Cauti', cargo: 'Jefa de Desempeño de Sistemas', tel: '997726851', correo: 'noelia.torres@claro.com.pe' }\n];\nconst items = $('Leer Aprobadas').all().map(function (i) { return i.json; });\nconst fd = items.length ? items[0].fecha_desde : '';\nconst fh = items.length ? items[0].fecha_hasta : '';\nconst alertados = items.filter(function (r) { return r.estado_sistema === 'ALERTADO'; });\nconst total = alertados.reduce(function (a, r) { return a + Number(r.cantidad || 0); }, 0);\nlet nivel = 0;\nif (total >= 50) nivel = 3; else if (total >= 10) nivel = 2; else if (total >= 1) nivel = 1;\nconst requiere = nivel >= 1;\nconst principal = matriz.filter(function (m) { return m.nivel === nivel; })[0] || matriz[0];\nconst ccList = matriz.filter(function (m) { return m.nivel !== nivel; }).map(function (m) { return m.correo; }).join(', ');\nconst detalle = alertados.map(function (r) { return r.codigo + ' (' + r.control + '): ' + r.cantidad + ' línea(s)'; }).join('<br>');\nconst cuerpo = '<p><b>ESCALAMIENTO NIVEL ' + nivel + '</b> — Control Topes Roaming (APROBADO)</p><p>Periodo: <b>' + fd + ' a ' + fh + '</b></p><p>' + alertados.length + ' control(es) ALERTADO(s), ' + total + ' línea(s).</p><p>' + (detalle||'') + '</p><p><b>Contacto Nivel ' + nivel + ':</b> ' + principal.nombre + ' — ' + principal.correo + '</p>';\nfunction esc(s){ return String(s===null||s===undefined?'':s).replace(/'/g,\"''\"); }\nconst insertSql = \"INSERT INTO ESCALAMIENTO_LOG (nivel, contacto_nombre, contacto_correo, total_afectadas, alertados, fecha_desde, fecha_hasta) VALUES (\" + nivel + \",'\" + esc(principal.nombre) + \"','\" + esc(principal.correo) + \"',\" + total + \",\" + alertados.length + \",'\" + esc(fd) + \"','\" + esc(fh) + \"');\";\nreturn [{ json: { requiere: requiere, nivel: nivel, contacto_correo: principal.correo, cc: ccList,\n  asunto: 'Escalamiento Nivel ' + nivel + ' - Topes Roaming (' + fd + ' a ' + fh + ')', cuerpo_html: cuerpo, insertSql: insertSql } }];"
+      },
+      "id": "f3-0009",
+      "name": "Evaluar Escalamiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-e",
+              "leftValue": "={{ $json.nivel }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f3-0010",
+      "name": "¿Requiere escalamiento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        800,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.contacto_correo }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {
+          "ccEmail": "={{ $json.cc }}"
+        }
+      },
+      "id": "f3-0011",
+      "name": "Enviar Correo Escalamiento",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1080,
+        580
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.insertSql }}",
+        "options": {}
+      },
+      "id": "f3-0012",
+      "name": "Registrar Escalamiento (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1080,
+        700
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "f3-0013",
+      "name": "Sin Escalamiento",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Leer Aprobadas').all().map(function (i) { return i.json; });\nconst ids = items.map(function (r) { return Number(r.id); }).filter(function (n) { return n; });\nconst sql = ids.length ? (\"UPDATE PROPUESTAS SET accion='EJECUTADO', fecha_aprobacion=NOW() WHERE id IN (\" + ids.join(',') + \");\") : \"SELECT 1;\";\nreturn [{ json: { marcarSql: sql, ejecutadas: ids.length } }];"
+      },
+      "id": "f3-0014",
+      "name": "Marcar Ejecutadas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        920
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.marcarSql }}",
+        "options": {}
+      },
+      "id": "f3-0015",
+      "name": "Marcar Ejecutadas (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        920
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Probar Fase 3 (ejecutar aprobadas)": {
+      "main": [
+        [
+          {
+            "node": "Leer Aprobadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (Front)": {
+      "main": [
+        [
+          {
+            "node": "Leer Aprobadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Aprobadas": {
+      "main": [
+        [
+          {
+            "node": "¿ALERTADO?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Evaluar Escalamiento",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Marcar Ejecutadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿ALERTADO?": {
+      "main": [
+        [
+          {
+            "node": "Preparar Correo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Front (NO ALERTADO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar Correo (Mailpit)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Registrar Front (ALERTADO)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "¿Generar Remedy?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Generar Remedy?": {
+      "main": [
+        [
+          {
+            "node": "Crear Ticket Remedy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sin Remedy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar Escalamiento": {
+      "main": [
+        [
+          {
+            "node": "¿Requiere escalamiento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Requiere escalamiento?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Correo Escalamiento",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Registrar Escalamiento (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sin Escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar Ejecutadas": {
+      "main": [
+        [
+          {
+            "node": "Marcar Ejecutadas (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "ErrTopesWF000001"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

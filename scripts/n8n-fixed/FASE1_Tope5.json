@@ -1,0 +1,339 @@
+{
+  "id": "F1Tope5Workflow0",
+  "name": "Control Topes - FASE 1 Tope5 (DDS000180)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "p-mt",
+      "name": "Probar Manualmente",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "path": "fase1-tope5",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "p-wh",
+      "name": "Webhook (Front)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        260
+      ],
+      "webhookId": "whf1tope5000000"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p-fd",
+              "name": "fecha_desde",
+              "type": "string",
+              "value": "={{ $now.minus(1,'days').format('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "p-fh",
+              "name": "fecha_hasta",
+              "type": "string",
+              "value": "={{ $now.format('yyyy-MM-dd') }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "p-param",
+      "name": "Parámetros (fechas)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        300,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS cantidad, GROUP_CONCAT(dn_num ORDER BY dn_num SEPARATOR ', ') AS lineas\nFROM TMP_TOPE_NO_CBIO\nWHERE consumo_tope = 'Tope5';",
+        "options": {
+          "alwaysOutputData": true
+        }
+      },
+      "id": "p-leer",
+      "name": "Leer Control",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        280
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cnt = $input.first().json;\nconst cantidad = Number(cnt.cantidad || 0);\nconst lineas = cnt.lineas ? String(cnt.lineas) : '';\nconst UMBRAL = 500;\nconst excede = (cantidad > UMBRAL);\nconst detener = excede;\nconst estado = cantidad > 0 ? 'ALERTADO' : 'NO ALERTADO';\nconst base = $('Parámetros (fechas)').first().json;\nconst fecha_desde = base.fecha_desde;\nconst fecha_hasta = base.fecha_hasta;\nconst fecha_ejec = new Date().toISOString().slice(0, 10);\nconst codigo = 'DDS000180';\nconst control = 'Tope5';\nconst nombre = 'Tope roaming 5 (oferta corporativa)';\nconst run_id = 'RUN-' + new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);\nconst para = 'jinga.hitss@claro.com.pe, lmanta.hitss@claro.com.pe, noelia.torres@claro.com.pe, dds@claro.com.pe';\nfunction esc(s){ return String(s === null || s === undefined ? '' : s).replace(/'/g, \"''\"); }\nlet asunto = '', cuerpo = '';\nif (excede) {\n  asunto = 'ALERTA UMBRAL ' + control + ' - Topes Roaming (' + cantidad + ' lineas, umbral ' + UMBRAL + ')';\n  cuerpo = '<p><b>ALERTA: el control ' + control + ' supero el umbral</b></p><p>Lineas afectadas: <b>' + cantidad + '</b> (umbral ' + UMBRAL + ')</p><p>El proceso se DETIENE hasta revision manual.</p>';\n}\nconst insertAlertaSql = detener ? (\"INSERT INTO ALERTAS_LOG (tipo, detalle, total_lineas, max_control, umbral) VALUES ('UMBRAL','\" + esc(asunto) + \"',\" + cantidad + \",\" + cantidad + \",\" + UMBRAL + \");\") : \"SELECT 1;\";\nconst insertLogSql = \"INSERT INTO CONTROL_EJECUCION_LOG (codigo, control, cantidad, lineas, estado, fecha_ejecucion, origen, fecha_desde, fecha_hasta) VALUES ('\" + esc(codigo) + \"','\" + esc(control) + \"',\" + cantidad + \",'\" + esc(lineas) + \"','\" + esc(estado) + \"','\" + fecha_ejec + \"','n8n','\" + esc(fecha_desde) + \"','\" + esc(fecha_hasta) + \"');\";\nfunction csvEsc(v){ const s = String(v === null || v === undefined ? '' : v); if (s.indexOf(',') >= 0 || s.indexOf('\"') >= 0 || s.indexOf(String.fromCharCode(10)) >= 0){ return '\"' + s.split('\"').join('\"\"') + '\"'; } return s; }\nconst nl = String.fromCharCode(10);\nconst csv = ['codigo,control,nombre,cantidad,estado,lineas,fecha_desde,fecha_hasta,fecha_ejecucion', [codigo, control, nombre, cantidad, estado, lineas, fecha_desde, fecha_hasta, fecha_ejec].map(csvEsc).join(',')].join(nl);\nconst periodo = fecha_desde + ' a ' + fecha_hasta;\nconst reportSql = \"INSERT INTO CONTROL_REPORTE (fecha_ejecucion, periodo, contenido_csv) VALUES ('\" + fecha_ejec + \"','\" + esc(periodo) + \"','\" + esc(csv) + \"');\";\nconst propuestaSql = \"INSERT INTO PROPUESTAS (run_id,codigo,control,nombre,cantidad,lineas,estado_sistema,fecha_desde,fecha_hasta,cliente,usuario_asignado,prioridad,generar_remedy,accion,aprobado_por,observacion) VALUES ('\" + esc(run_id) + \"','\" + esc(codigo) + \"','\" + esc(control) + \"','\" + esc(nombre) + \"',\" + cantidad + \",'\" + esc(lineas) + \"','\" + esc(estado) + \"','\" + esc(fecha_desde) + \"','\" + esc(fecha_hasta) + \"','','','',1,'PENDIENTE','','');\";\nreturn [{ json: { codigo: codigo, control: control, nombre: nombre, cantidad: cantidad, lineas: lineas, estado: estado, fecha_ejecucion: fecha_ejec, fecha_desde: fecha_desde, fecha_hasta: fecha_hasta, excede: (excede ? 1 : 0), detener: (detener ? 1 : 0), para: para, asunto: asunto, cuerpo_html: cuerpo, insertAlertaSql: insertAlertaSql, insertLogSql: insertLogSql, reportSql: reportSql, propuestaSql: propuestaSql } }];"
+      },
+      "id": "p-calc",
+      "name": "Calcular Estado y Umbral",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-u",
+              "leftValue": "={{ $json.detener }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p-if",
+      "name": "¿Detener por umbral?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {}
+      },
+      "id": "p-mail",
+      "name": "Enviar Correo Alerta Umbral",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1300,
+        160
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.insertAlertaSql }}",
+        "options": {}
+      },
+      "id": "p-alert",
+      "name": "Registrar Alerta (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        280
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.insertLogSql }}",
+        "options": {}
+      },
+      "id": "p-log",
+      "name": "Registrar en LOG (Front)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        400
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.reportSql }}",
+        "options": {}
+      },
+      "id": "p-rep",
+      "name": "Guardar Reporte (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        500
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.propuestaSql }}",
+        "options": {}
+      },
+      "id": "p-prop",
+      "name": "Guardar Propuesta (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        600
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Probar Manualmente": {
+      "main": [
+        [
+          {
+            "node": "Parámetros (fechas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook (Front)": {
+      "main": [
+        [
+          {
+            "node": "Parámetros (fechas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parámetros (fechas)": {
+      "main": [
+        [
+          {
+            "node": "Leer Control",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Control": {
+      "main": [
+        [
+          {
+            "node": "Calcular Estado y Umbral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Estado y Umbral": {
+      "main": [
+        [
+          {
+            "node": "¿Detener por umbral?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Detener por umbral?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Correo Alerta Umbral",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Registrar Alerta (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar en LOG (Front)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Guardar Reporte (DB)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Guardar Propuesta (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "ErrTopesWF000001"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

@@ -1,0 +1,105 @@
+Control DDS000176-DDS000177-DDS000178-DDS000179-
+DDS000180
+Control de Versiones
+Versión Elaborado por Fecha Motivo
+1.0 Rocio Quispe 27/03/2026 Versión inicial
+2.0 Rocio Quispe 06/07/2026 Actualización
+Proceso de Ejecución del Control
+1.- Nombre de control DDS000176 - Tope roaming 1 (Oferta Masiva) activo en BSCSIX y no provisionado en CBIO
+DDS000177 - Tope roaming 2 (oferta corporativa) activo en BSCSIX y no provisionado en CBIO
+DDS000178 - Tope roaming 3 (Oferta masiva y corporativa) activo en BSCSIX y no provisionado en CBIO
+DDS000179 - Tope roaming 4 (oferta corporativa) activo en BSCSIX y no provisionado en CBIO
+DDS000180 - Tope roaming 5 (oferta corporativa) activo en BSCSIX y no provisionado en CBIO
+2.- Descripción de cotrol DDS000176 - Tope roaming 1 Oferta Masiva configurado activo en BSCSIX sin embargo estos no tienen una
+provisión en CBIO con PO TarifaGeneralVigente
+DDS000177 - Tope roaming 2 oferta corporativa (Incluye B2E, Empleados, Franquicia, Empresas) configurado
+activo en BSCSIX sin embargo estos no tienen una provisión en CBIO con PO TarifaGeneralVigente
+DDS000178 - Tope roaming 3 (Oferta masiva y corporativa) configurado activo en BSCSIX sin embargo estos no
+tienen una provisión en CBIO con PO TarifaGeneralVigente
+DDS000179 - Tope roaming 4 (oferta corporativa) configurado activo en BSCSIX sin embargo estos no tienen una
+provisión en CBIO con PO TarifaGeneralVigente
+DDS000180 - Tope roaming 5 (oferta corporativa) configurado activo en BSCSIX sin embargo estos no tienen una
+provisión en CBIO con PO TarifaGeneralVigente
+3.- Objetivo de control DDS000176 - Tope roaming configurado activo en BSCSIX sin embargo estos no tienen una provisión en CBIO con
+PO TarifaGeneralVigente. Definición RI Tope 1: Zona Claro: 75MB, Zona Extendida: 75MB Zona Mundo: 20MB
+DDS000177 - Tope roaming 2 configurado activo en BSCSIX sin embargo estos no tienen una provisión en CBIO
+con PO TarifaGeneralVigente. Definición RI Tope 2: Zona Claro: 150MB , Zona Extendida: 150MB Zona Mundo:
+40MB
+DDS000178 - Tope roaming 3 configurado activo en BSCSIX sin embargo estos no tienen una provisión en CBIO
+con PO TarifaGeneralVigente Definición RI Tope 3: Zona Claro: 450MB, Zona Extendida: 450MB Zona Mundo:
+130MB
+DDS000179 - Tope roaming 4 configurado activo en BSCSIX sin embargo estos no tienen una provisión en CBIO
+con PO TarifaGeneralVigente. Definición RI Tope 4: Zona Claro: 1.5GB, Zona Extendida: 1.5GB Zona Mundo:
+450MB
+DDS000180 - Tope roaming 5 configurado activo en BSCSIX sin embargo estos no tienen una provisión en CBIO
+con PO TarifaGeneralVigente. Definición RI Tope 5: Zona Claro: 6GB, Zona Extendida: 6GB Zona Mundo: 2GB
+4.- Proceso de negocio Roaming
+5.- Significado del umbral Cantidad de Líneas
+6.- Campos variables (input) d-1
+7.- Sistemas de uso PLSQL y CyberArk: http://172.19.83.178:8081/login
+
+-- 1 of 6 --
+
+8.- Descripción de proceso
+operativo
+Paso 01. Ingresar al PL y conectarse a la BD DWO
+Paso 02. Abrir y ejecutar la query e ingresar las fechas que nos solicitan.
+Paso 03. Revisar las salidas donde sale cada control y guardar independientemente para posteriormente reportar.
+Paso 04. Luego procederemos a reportar cada control con su correo.
+Ejemplo correo DDS000176: (Para el resto de los controles aún no se generan sus plantillas de correo, consultar
+con el analista la plantilla.)
+Paso 05. Generar un ticket Remedy y adjuntar el correo.
+Paso 06. Registrar dentro del Front si hay bases a reportar marcar como "ALERTADO" si no hay base a reportar
+marcar "NO ALERTADO".
+9.- Accesos y tablas del
+proceso
+10.- Medio de atención Helix
+11.- Dependencia con otros
+proceso de control
+No Aplica
+12.- Periodicidad de
+ejecución y envío de
+reportes de control
+Lun - Mie - Vie
+13.- Proceso de ejecución y cálculo
+Paso 01. Ingresar al PL y conectarse a la BD DWO
+
+-- 2 of 6 --
+
+Paso 02. Abrir y ejecutar la query e ingresar las fechas que nos solicitan.
+Revisar las salidas donde sale cada control y guardar independientemente para posteriormente reportar.	Paso 03.
+
+-- 3 of 6 --
+
+Luego procederemos a reportar cada control con su correo.	Paso 04.
+Ejemplo correo (Para el resto de los controles aún no se generan sus plantillas de correo, consultar con el analista la plantilla.)	DDS000176:
+Generar un ticket Remedy y adjuntar el correo.	Paso 05.
+
+-- 4 of 6 --
+
+Paso 06. Registrar dentro del Front si hay bases a reportar marcar como si no hay base a reportar marcar	" "	ALERTADO " ".	NO ALERTADO
+ALERTADO:
+
+-- 5 of 6 --
+
+NO ALERTADO:
+14.- Documentos o datos requeridos
+para ejecución eventual
+No aplica
+15.- Lista de distribución de
+Remitentes
+Para: Soporte CBIO <soportecbio@ >; ;	claro.com.pe perezmigl@hitss.com perezrj@hitss.com
+CC: Noel Oroncoy <noroncoy@ >; Josue Alfonso Balarezo Llerena <josue.balarezo@	claro.com.pe claro.
+>; Desempeño de Sistemas <dds@ >	com.pe claro.com.pe
+16.- Matriz de escalamiento y contingencias
+N° Nombre Cargo Teléfono Correo Escenario
+1 Jhoy Inga Linares Analista de Desempeño de Sistemas 994974093 jinga.hitss@claro.com.pe
+2 Lucia Manta Damián Supervisor de Servicio 986307278 lmanta.hitss@claro.com.pe
+3 Noelia Torres Cauti Jefa de Desempeño de Sistemas 997726851 noelia.torres@claro.com.pe
+17.- Control de Cambios
+Fecha Versión Motivo Detalle
+27/03/2026 1 Emisión del Control
+06/07/2026 2 Actualización de manual
+
+-- 6 of 6 --
+

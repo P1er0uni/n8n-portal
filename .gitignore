@@ -20,6 +20,12 @@
 # production
 /build
 
+# base de datos local del portal (v0.2)
+/data
+
+# respaldo binario de BD (contiene datos/hashes) — no va a git
+scripts/backup-seed/*.db
+
 # misc
 .DS_Store
 *.pem

@@ -1,0 +1,113 @@
+{
+  "id": "ErrTopesWF000001",
+  "name": "Control Topes - Manejo de Errores",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e-0001",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const d = $json;\nconst ex = (d.execution || d);\nconst err = (ex.error || {});\nconst msg = err.message || JSON.stringify(d);\nconst node = (err.node && err.node.name) ? err.node.name : '';\nconst execId = (ex.id !== undefined && ex.id !== null) ? String(ex.id) : '';\nconst para = 'jinga.hitss@claro.com.pe, lmanta.hitss@claro.com.pe, noelia.torres@claro.com.pe, dds@claro.com.pe';\nconst asunto = 'ERROR en Control Topes Roaming - ejecucion ' + execId;\nconst cuerpo = '<p><b>Fallo el proceso del control</b></p><p>Nodo: ' + node + '</p><p>Error: ' + msg + '</p><p>Ejecucion: ' + execId + '</p>';\nfunction esc(s){ return String(s === null || s === undefined ? '' : s).replace(/'/g, \"''\"); }\nconst insertSql = \"INSERT INTO ERRORES_LOG (proceso, nodo, mensaje, ejecucion) VALUES ('Control Topes','\" + esc(node) + \"','\" + esc(msg) + \"','\" + esc(execId) + \"');\";\nreturn [{ json: { para: para, asunto: asunto, cuerpo_html: cuerpo, insertSql: insertSql } }];"
+      },
+      "id": "e-0002",
+      "name": "Preparar Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {}
+      },
+      "id": "e-0003",
+      "name": "Enviar Alerta Error",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        600,
+        160
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.insertSql }}",
+        "options": {}
+      },
+      "id": "e-0004",
+      "name": "Registrar Error (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        600,
+        340
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Preparar Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Error": {
+      "main": [
+        [
+          {
+            "node": "Enviar Alerta Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Registrar Error (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}

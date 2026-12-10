@@ -1,0 +1,1273 @@
+{
+  "id": "FlujoTope3Wf001",
+  "name": "Control Topes - Tope3 Flujo Completo (DDS000178)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "tope3-flujo",
+        "httpMethod": "POST",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wh-flujo-tope3",
+      "name": "Webhook (Front)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        260
+      ],
+      "webhookId": "whtope3flujo01"
+    },
+    {
+      "parameters": {},
+      "id": "p-mt",
+      "name": "Probar Manualmente",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        60,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p-fd",
+              "name": "fecha_desde",
+              "type": "string",
+              "value": "={{ $json.body?.params?.fecha_desde || $now.minus(1,'days').format('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "p-fh",
+              "name": "fecha_hasta",
+              "type": "string",
+              "value": "={{ $json.body?.params?.fecha_hasta || $now.format('yyyy-MM-dd') }}"
+            },
+            {
+              "id": "p-fa",
+              "name": "fase",
+              "type": "string",
+              "value": "={{ $json.body?.params?.fase || 'analizar' }}"
+            },
+            {
+              "id": "p-pid",
+              "name": "propuesta_id",
+              "type": "number",
+              "value": "={{ Number($json.body?.params?.propuesta_id) || 0 }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "p-par-3",
+      "name": "Parámetros (fechas)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        60,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-fa",
+              "leftValue": "={{ $('Parámetros (fechas)').first().json.fase }}",
+              "rightValue": "ejecutar",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-modo-3",
+      "name": "¿Modo ejecutar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        300,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) AS cantidad, GROUP_CONCAT(t.dn_num ORDER BY t.dn_num SEPARATOR ', ') AS lineas, GROUP_CONCAT(DISTINCT ca.customer_id ORDER BY ca.customer_id SEPARATOR ', ') AS clientes FROM TMP_TOPE_NO_CBIO t LEFT JOIN bscsix_contract_all ca ON ca.co_id = t.co_id WHERE t.consumo_tope = 'Tope3';",
+        "options": {
+          "alwaysOutputData": true
+        }
+      },
+      "id": "p-leer",
+      "name": "Leer Control",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        300,
+        460
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const cnt = $input.first().json;\nconst cantidad = Number(cnt.cantidad || 0);\nconst lineas = cnt.lineas ? String(cnt.lineas) : '';\nconst clientes = cnt.clientes ? String(cnt.clientes) : '';\nconst UMBRAL = 500;\nconst excede = (cantidad > UMBRAL);\nconst detener = excede;\nconst estado = cantidad > 0 ? 'ALERTADO' : 'NO ALERTADO';\nconst base = $('Parámetros (fechas)').first().json;\nconst fecha_desde = base.fecha_desde;\nconst fecha_hasta = base.fecha_hasta;\nconst fecha_ejec = new Date().toISOString().slice(0, 10);\nconst codigo = 'DDS000178';\nconst control = 'Tope3';\nconst nombre = 'Tope roaming 3 (masiva y corporativa)';\nconst run_id = 'RUN-' + new Date().toISOString().replace(/[-:T.Z]/g, '').slice(0, 14);\nconst para = 'jinga.hitss@claro.com.pe, lmanta.hitss@claro.com.pe, noelia.torres@claro.com.pe, dds@claro.com.pe';\nfunction esc(s){ return String(s === null || s === undefined ? '' : s).replace(/'/g, \"''\"); }\nlet asunto = '', cuerpo = '';\nif (excede) {\n  asunto = 'ALERTA UMBRAL ' + control + ' - Topes Roaming (' + cantidad + ' lineas, umbral ' + UMBRAL + ')';\n  cuerpo = '<p><b>ALERTA: el control ' + control + ' supero el umbral</b></p><p>Lineas afectadas: <b>' + cantidad + '</b> (umbral ' + UMBRAL + ')</p><p>El proceso se DETIENE hasta revision manual.</p>';\n}\nconst insertAlertaSql = detener ? (\"INSERT INTO ALERTAS_LOG (tipo, detalle, total_lineas, max_control, umbral) VALUES ('UMBRAL','\" + esc(asunto) + \"',\" + cantidad + \",\" + cantidad + \",\" + UMBRAL + \");\") : \"SELECT 1;\";\nconst insertLogSql = \"INSERT INTO CONTROL_EJECUCION_LOG (codigo, control, cantidad, lineas, estado, fecha_ejecucion, origen, fecha_desde, fecha_hasta) VALUES ('\" + esc(codigo) + \"','\" + esc(control) + \"',\" + cantidad + \",'\" + esc(lineas) + \"','\" + esc(estado) + \"','\" + fecha_ejec + \"','n8n','\" + esc(fecha_desde) + \"','\" + esc(fecha_hasta) + \"');\";\nfunction csvEsc(v){ const s = String(v === null || v === undefined ? '' : v); if (s.indexOf(',') >= 0 || s.indexOf('\"') >= 0 || s.indexOf(String.fromCharCode(10)) >= 0){ return '\"' + s.split('\"').join('\"\"') + '\"'; } return s; }\nconst nl = String.fromCharCode(10);\nconst csv = ['codigo,control,nombre,cantidad,estado,lineas,fecha_desde,fecha_hasta,fecha_ejecucion', [codigo, control, nombre, cantidad, estado, lineas, fecha_desde, fecha_hasta, fecha_ejec].map(csvEsc).join(',')].join(nl);\nconst periodo = fecha_desde + ' a ' + fecha_hasta;\nconst reportSql = \"INSERT INTO CONTROL_REPORTE (fecha_ejecucion, periodo, contenido_csv) VALUES ('\" + fecha_ejec + \"','\" + esc(periodo) + \"','\" + esc(csv) + \"');\";\nconst propuestaSql = \"INSERT INTO PROPUESTAS (run_id,codigo,control,nombre,cantidad,lineas,estado_sistema,fecha_desde,fecha_hasta,cliente,usuario_asignado,prioridad,generar_remedy,accion,aprobado_por,observacion) VALUES ('\" + esc(run_id) + \"','\" + esc(codigo) + \"','\" + esc(control) + \"','\" + esc(nombre) + \"',\" + cantidad + \",'\" + esc(lineas) + \"','\" + esc(estado) + \"','\" + esc(fecha_desde) + \"','\" + esc(fecha_hasta) + \"','\" + esc(clientes) + \"','','',1,'PENDIENTE','','');\";\nreturn [{ json: { run_id: run_id, codigo: codigo, control: control, nombre: nombre, cantidad: cantidad, clientes: clientes, lineas: lineas, estado: estado, fecha_ejecucion: fecha_ejec, fecha_desde: fecha_desde, fecha_hasta: fecha_hasta, excede: (excede ? 1 : 0), detener: (detener ? 1 : 0), para: para, asunto: asunto, cuerpo_html: cuerpo, insertAlertaSql: insertAlertaSql, insertLogSql: insertLogSql, reportSql: reportSql, propuestaSql: propuestaSql } }];"
+      },
+      "id": "p-calc",
+      "name": "Calcular Estado y Umbral",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-u",
+              "leftValue": "={{ $json.detener }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "p-if",
+      "name": "¿Detener por umbral?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {}
+      },
+      "id": "p-mail",
+      "name": "Enviar Correo Alerta Umbral",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1040,
+        340
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Calcular Estado y Umbral').first().json.insertAlertaSql }}",
+        "options": {}
+      },
+      "id": "p-alert",
+      "name": "Registrar Alerta (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        340
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Calcular Estado y Umbral').first().json.insertLogSql }}",
+        "options": {}
+      },
+      "id": "p-log",
+      "name": "Registrar en LOG (Front)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1040,
+        560
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Calcular Estado y Umbral').first().json.reportSql }}",
+        "options": {}
+      },
+      "id": "p-rep",
+      "name": "Guardar Reporte (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        560
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Calcular Estado y Umbral').first().json.propuestaSql }}",
+        "options": {}
+      },
+      "id": "p-prop",
+      "name": "Guardar Propuesta (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1560,
+        560
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-al",
+              "leftValue": "={{ $('Calcular Estado y Umbral').first().json.estado }}",
+              "rightValue": "ALERTADO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-alert-3",
+      "name": "¿ALERTADO?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        820
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "estado",
+              "type": "string",
+              "value": "ALERTADO"
+            },
+            {
+              "id": "r2",
+              "name": "cantidad",
+              "type": "number",
+              "value": "={{ $('Calcular Estado y Umbral').first().json.cantidad }}"
+            },
+            {
+              "id": "r3",
+              "name": "requiere_aprobacion",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "r5",
+              "name": "propuesta_id",
+              "type": "number",
+              "value": "={{ $('Leer Propuesta Creada').first().json.id }}"
+            },
+            {
+              "id": "r4",
+              "name": "mensaje",
+              "type": "string",
+              "value": "={{ 'ALERTADO con ' + $('Calcular Estado y Umbral').first().json.cantidad + ' línea(s). Cliente(s): ' + ($('Calcular Estado y Umbral').first().json.clientes || '—') + '. Propuesta creada: pendiente de tu aprobación.' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "res-pend-3",
+      "name": "Resumen Pendiente",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        780
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "estado",
+              "type": "string",
+              "value": "NO ALERTADO"
+            },
+            {
+              "id": "r2",
+              "name": "cantidad",
+              "type": "number",
+              "value": 0
+            },
+            {
+              "id": "r3",
+              "name": "mensaje",
+              "type": "string",
+              "value": "Sin líneas afectadas para este control."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "res-noalert-3",
+      "name": "Resumen Sin Alertas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1780,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "estado",
+              "type": "string",
+              "value": "DETENIDO_UMBRAL"
+            },
+            {
+              "id": "r2",
+              "name": "cantidad",
+              "type": "number",
+              "value": "={{ $('Calcular Estado y Umbral').first().json.cantidad }}"
+            },
+            {
+              "id": "r3",
+              "name": "mensaje",
+              "type": "string",
+              "value": "={{ 'El control superó el umbral de 500 líneas (' + $('Calcular Estado y Umbral').first().json.cantidad + '). Proceso detenido y alerta enviada.' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "res-umbral-3",
+      "name": "Resumen Umbral",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1300,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ \"SELECT id,run_id,codigo,control,nombre,cantidad,lineas,estado_sistema,DATE_FORMAT(fecha_desde,'%Y-%m-%d') AS fecha_desde,DATE_FORMAT(fecha_hasta,'%Y-%m-%d') AS fecha_hasta,cliente,usuario_asignado,prioridad,observacion,generar_remedy FROM PROPUESTAS WHERE accion='APROBADO' AND control='Tope3'\" + ($('Parámetros (fechas)').first().json.propuesta_id > 0 ? \" AND id = \" + $('Parámetros (fechas)').first().json.propuesta_id : \"\") + \" ORDER BY codigo;\" }}",
+        "options": {
+          "alwaysOutputData": true
+        }
+      },
+      "id": "db-leerap-3",
+      "name": "Leer Aprobadas (Tope3)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        540,
+        60
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-ha",
+              "leftValue": "={{ $json.id ?? 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-hayap-3",
+      "name": "¿Hay aprobadas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        780,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c-ia",
+              "leftValue": "={{ $json.estado_sistema }}",
+              "rightValue": "ALERTADO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-item-3",
+      "name": "¿ALERTADO? (item)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1040,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s-para",
+              "name": "para",
+              "type": "string",
+              "value": "={{ $json.usuario_asignado || 'soportecbio@claro.com.pe, perezmigl@hitss.com, perezrj@hitss.com' }}"
+            },
+            {
+              "id": "s-cc",
+              "name": "cc",
+              "type": "string",
+              "value": "={{ $json.usuario_asignado ? 'soportecbio@claro.com.pe, perezmigl@hitss.com, perezrj@hitss.com, noroncoy@claro.com.pe, josue.balarezo@claro.com.pe, dds@claro.com.pe' : 'noroncoy@claro.com.pe, josue.balarezo@claro.com.pe, dds@claro.com.pe' }}"
+            },
+            {
+              "id": "s-asunto",
+              "name": "asunto",
+              "type": "string",
+              "value": "={{ 'TI - Mesa de Control [DDS - Roaming] - ' + $json.nombre + ' (' + $json.fecha_desde + ' a ' + $json.fecha_hasta + ')' }}"
+            },
+            {
+              "id": "s-cuerpo",
+              "name": "cuerpo_html",
+              "type": "string",
+              "value": "={{ '<p>[' + $json.codigo + ']</p><p>Estimados,</p><p>' + $json.nombre + ' configurado <b>true</b> en BSCSIX sin provisión en CBIO (PO TarifaGeneralVigente).</p><p>Periodo: <b>' + $json.fecha_desde + ' a ' + $json.fecha_hasta + '</b></p><p>Base afectada: <b>' + $json.cantidad + ' líneas</b></p><p>Líneas: ' + $json.lineas + '</p><p>Saludos cordiales.</p>' }}"
+            },
+            {
+              "id": "s-rem",
+              "name": "generar_remedy",
+              "type": "number",
+              "value": "={{ Number($json.generar_remedy) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-correo-3",
+      "name": "Preparar Correo",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1300,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "email",
+        "operation": "send",
+        "fromEmail": "dds@claro.com.pe",
+        "toEmail": "={{ $json.para }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "html",
+        "html": "={{ $json.cuerpo_html }}",
+        "options": {
+          "ccEmail": "={{ $json.cc }}"
+        }
+      },
+      "id": "mail-ejec-3",
+      "name": "Enviar Correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        20
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "4HbLIeTlElZ6BNyX",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $('Leer Aprobadas (Tope3)').item.json;\nfunction esc(s){ return String(s===null||s===undefined?'':s).replace(/'/g,\"''\"); }\nconst periodo = r.fecha_desde + ' a ' + r.fecha_hasta;\nconst frontSql = \"INSERT INTO front_simulado (propuesta_id, control, estado, cantidad, periodo, cliente, usuario_asignado, prioridad, observacion) VALUES (\" + Number(r.id) + \",'\" + esc(r.control) + \"','ALERTADO',\" + Number(r.cantidad) + \",'\" + esc(periodo) + \"','\" + esc(r.cliente) + \"','\" + esc(r.usuario_asignado) + \"','\" + esc(r.prioridad) + \"','\" + esc(r.observacion) + \"');\";\nconst remedySql = \"INSERT INTO remedy_simulado (propuesta_id, control, codigo, cantidad, periodo, cliente, usuario_asignado, prioridad, observacion, generar_remedy, resumen, categoria_operativa, producto, servicio, impacto, urgencia, grupo, proveedor) VALUES (\" + Number(r.id) + \",'\" + esc(r.control) + \"','\" + esc(r.codigo) + \"',\" + Number(r.cantidad) + \",'\" + esc(periodo) + \"','\" + esc(r.cliente) + \"','\" + esc(r.usuario_asignado) + \"','\" + esc(r.prioridad) + \"','\" + esc(r.observacion) + \"',\" + Number(r.generar_remedy||0) + \",'DDS - Roaming - \" + esc(r.control) + \" activo en BSCSIX y no provisionado en CBIO','DESEMPENO DE SISTEMAS / PROVISION / ROAMING','MOVIL','TI_Postventa','2-Significativo/Amplio','2-Alta','BACK OFFICE CBIO','HITSS SUPPORT');\";\nreturn { json: { frontSql: frontSql, remedySql: remedySql } };"
+      },
+      "id": "code-sims-3",
+      "name": "Preparar SIMs (ALERTADO)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.frontSql }}",
+        "options": {}
+      },
+      "id": "db-front-3",
+      "name": "Registrar Front SIM (ALERTADO)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        2020,
+        20
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Preparar SIMs (ALERTADO)').item.json.remedySql }}",
+        "options": {}
+      },
+      "id": "db-remedy-3",
+      "name": "Registrar Remedy SIM",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        2260,
+        20
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const r = $json;\nfunction esc(s){ return String(s===null||s===undefined?'':s).replace(/'/g,\"''\"); }\nconst periodo = r.fecha_desde + ' a ' + r.fecha_hasta;\nconst frontSql = \"INSERT INTO front_simulado (propuesta_id, control, estado, cantidad, periodo, cliente, usuario_asignado) VALUES (\" + Number(r.id) + \",'\" + esc(r.control) + \"','NO ALERTADO',0,'\" + esc(periodo) + \"','\" + esc(r.cliente) + \"','\" + esc(r.usuario_asignado) + \"');\";\nreturn { json: { frontSql: frontSql } };"
+      },
+      "id": "code-frontno-3",
+      "name": "Preparar Front SIM (NO ALERTADO)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1300,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.frontSql }}",
+        "options": {}
+      },
+      "id": "db-frontno-3",
+      "name": "Registrar Front SIM (NO ALERTADO)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1540,
+        160
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const matriz = [\n  { nivel: 1, nombre: 'Jhoy Inga Linares', cargo: 'Analista de Desempeño de Sistemas', tel: '994974093', correo: 'jinga.hitss@claro.com.pe' },\n  { nivel: 2, nombre: 'Lucia Manta Damián', cargo: 'Supervisor de Servicio', tel: '986307278', correo: 'lmanta.hitss@claro.com.pe' },\n  { nivel: 3, nombre: 'Noelia Torres Cauti', cargo: 'Jefa de Desempeño de Sistemas', tel: '997726851', correo: 'noelia.torres@claro.com.pe' }\n];\nconst items = $('Leer Aprobadas (Tope3)').all().map(function (i) { return i.json; });\nconst fd = items.length ? items[0].fecha_desde : '';\nconst fh = items.length ? items[0].fecha_hasta : '';\nconst alertados = items.filter(function (r) { return r.estado_sistema === 'ALERTADO'; });\nconst total = alertados.reduce(function (a, r) { return a + Number(r.cantidad || 0); }, 0);\nlet nivel = 0;\nif (total >= 50) nivel = 3; else if (total >= 10) nivel = 2; else if (total >= 1) nivel = 1;\nconst requiere = nivel >= 1;\nconst principal = matriz.filter(function (m) { return m.nivel === nivel; })[0] || matriz[0];\nconst ccList = matriz.filter(function (m) { return m.nivel !== nivel; }).map(function (m) { return m.correo; }).join(', ');\nconst detalle = alertados.map(function (r) { return r.codigo + ' (' + r.control + '): ' + r.cantidad + ' línea(s)'; }).join('<br>');\nconst cuerpo = '<p><b>ESCALAMIENTO NIVEL ' + nivel + '</b> — Control Topes Roaming (APROBADO)</p><p>Periodo: <b>' + fd + ' a ' + fh + '</b></p><p>' + alertados.length + ' control(es) ALERTADO(s), ' + total + ' línea(s).</p><p>' + (detalle||'') + '</p><p><b>Contacto Nivel ' + nivel + ':</b> ' + principal.nombre + ' — ' + principal.correo + '</p>';\nfunction esc(s){ return String(s===null||s===undefined?'':s).replace(/'/g,\"''\"); }\nconst insertSql = \"INSERT INTO ESCALAMIENTO_LOG (nivel, contacto_nombre, contacto_correo, total_afectadas, alertados, fecha_desde, fecha_hasta) VALUES (\" + nivel + \",'\" + esc(principal.nombre) + \"','\" + esc(principal.correo) + \"',\" + total + \",\" + alertados.length + \",'\" + esc(fd) + \"','\" + esc(fh) + \"');\";\nreturn [{ json: { requiere: requiere, nivel: nivel, contacto_correo: principal.correo, cc: ccList,\n  asunto: 'Escalamiento Nivel ' + nivel + ' - Topes Roaming (' + fd + ' a ' + fh + ')', cuerpo_html: cuerpo, insertSql: insertSql } }];"
+      },
+      "id": "code-esc-3",
+      "name": "Evaluar Escalamiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2500,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "c-esc",
+              "leftValue": "={{ $json.nivel }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-esc-3",
+      "name": "¿Requiere escalamiento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2740,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $('Evaluar Escalamiento').first().json.insertSql }}",
+        "options": {}
+      },
+      "id": "db-esc-3",
+      "name": "Registrar Escalamiento (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        2980,
+        60
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "noop-esc-3",
+      "name": "Sin Escalamiento",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2980,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $('Leer Aprobadas (Tope3)').all().map(function (i) { return i.json; });\nconst ids = items.map(function (r) { return Number(r.id); }).filter(function (n2) { return n2; });\nconst sql = ids.length ? (\"UPDATE PROPUESTAS SET accion='EJECUTADO', fecha_aprobacion=NOW() WHERE id IN (\" + ids.join(',') + \");\") : \"SELECT 1;\";\nreturn [{ json: { marcarSql: sql, ejecutadas: ids.length } }];"
+      },
+      "id": "code-marcar-3",
+      "name": "Marcar Ejecutadas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $json.marcarSql }}",
+        "options": {}
+      },
+      "id": "db-marcar-3",
+      "name": "Marcar Ejecutadas (DB)",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        3700,
+        60
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ \"SELECT id FROM PROPUESTAS WHERE run_id='\" + $('Calcular Estado y Umbral').first().json.run_id + \"';\" }}",
+        "options": {}
+      },
+      "id": "db-leerprop-3",
+      "name": "Leer Propuesta Creada",
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.4,
+      "position": [
+        1300,
+        860
+      ],
+      "credentials": {
+        "mySql": {
+          "id": "EWweVi8iKY1ECXSb",
+          "name": "MySQL account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "estado",
+              "type": "string",
+              "value": "EJECUTADO"
+            },
+            {
+              "id": "r2",
+              "name": "ejecutadas",
+              "type": "number",
+              "value": "={{ $('Marcar Ejecutadas').first().json.ejecutadas }}"
+            },
+            {
+              "id": "r3",
+              "name": "asignado",
+              "type": "string",
+              "value": "={{ $('Leer Aprobadas (Tope3)').first().json.usuario_asignado || '' }}"
+            },
+            {
+              "id": "r4",
+              "name": "mensaje",
+              "type": "string",
+              "value": "={{ 'Ejecutadas ' + $('Marcar Ejecutadas').first().json.ejecutadas + ' propuesta(s): correo enviado' + ($('Leer Aprobadas (Tope3)').first().json.usuario_asignado ? ' a ' + $('Leer Aprobadas (Tope3)').first().json.usuario_asignado : '') + ', Remedy y Front registrados (simulado).' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "res-ejec-3",
+      "name": "Resumen Ejecutado",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3940,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "r1",
+              "name": "estado",
+              "type": "string",
+              "value": "SIN_APROBADAS"
+            },
+            {
+              "id": "r2",
+              "name": "mensaje",
+              "type": "string",
+              "value": "No hay propuestas aprobadas para este control."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "res-sinap-3",
+      "name": "Resumen Sin Aprobadas",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1040,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook (Front)": {
+      "main": [
+        [
+          {
+            "node": "Parámetros (fechas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probar Manualmente": {
+      "main": [
+        [
+          {
+            "node": "Parámetros (fechas)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parámetros (fechas)": {
+      "main": [
+        [
+          {
+            "node": "¿Modo ejecutar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Modo ejecutar?": {
+      "main": [
+        [
+          {
+            "node": "Leer Aprobadas (Tope3)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer Control",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Control": {
+      "main": [
+        [
+          {
+            "node": "Calcular Estado y Umbral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular Estado y Umbral": {
+      "main": [
+        [
+          {
+            "node": "¿Detener por umbral?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Detener por umbral?": {
+      "main": [
+        [
+          {
+            "node": "Enviar Correo Alerta Umbral",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar en LOG (Front)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Correo Alerta Umbral": {
+      "main": [
+        [
+          {
+            "node": "Registrar Alerta (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Alerta (DB)": {
+      "main": [
+        [
+          {
+            "node": "Resumen Umbral",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar en LOG (Front)": {
+      "main": [
+        [
+          {
+            "node": "Guardar Reporte (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Reporte (DB)": {
+      "main": [
+        [
+          {
+            "node": "Guardar Propuesta (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar Propuesta (DB)": {
+      "main": [
+        [
+          {
+            "node": "Leer Propuesta Creada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Propuesta Creada": {
+      "main": [
+        [
+          {
+            "node": "¿ALERTADO?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿ALERTADO?": {
+      "main": [
+        [
+          {
+            "node": "Resumen Pendiente",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumen Sin Alertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer Aprobadas (Tope3)": {
+      "main": [
+        [
+          {
+            "node": "¿Hay aprobadas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay aprobadas?": {
+      "main": [
+        [
+          {
+            "node": "¿ALERTADO? (item)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resumen Sin Aprobadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿ALERTADO? (item)": {
+      "main": [
+        [
+          {
+            "node": "Preparar Correo",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar Front SIM (NO ALERTADO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar Correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar Correo": {
+      "main": [
+        [
+          {
+            "node": "Preparar SIMs (ALERTADO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar SIMs (ALERTADO)": {
+      "main": [
+        [
+          {
+            "node": "Registrar Front SIM (ALERTADO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Front SIM (ALERTADO)": {
+      "main": [
+        [
+          {
+            "node": "Registrar Remedy SIM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Remedy SIM": {
+      "main": [
+        [
+          {
+            "node": "Evaluar Escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Front SIM (NO ALERTADO)": {
+      "main": [
+        [
+          {
+            "node": "Registrar Front SIM (NO ALERTADO)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Front SIM (NO ALERTADO)": {
+      "main": [
+        [
+          {
+            "node": "Evaluar Escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluar Escalamiento": {
+      "main": [
+        [
+          {
+            "node": "¿Requiere escalamiento?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Requiere escalamiento?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Escalamiento (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sin Escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar Escalamiento (DB)": {
+      "main": [
+        [
+          {
+            "node": "Marcar Ejecutadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sin Escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Marcar Ejecutadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar Ejecutadas": {
+      "main": [
+        [
+          {
+            "node": "Marcar Ejecutadas (DB)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Marcar Ejecutadas (DB)": {
+      "main": [
+        [
+          {
+            "node": "Resumen Ejecutado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "ErrTopesWF000001"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": []
+}
