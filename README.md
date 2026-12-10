@@ -1,6 +1,8 @@
 # Portal de Automatizaciones n8n
 
-Portal web (Next.js 16 + React 19) para gestionar y ejecutar **50 automatizaciones** con roles, horarios, prerrequisitos, reintentos y notificaciones, más un módulo **“Topes Roaming”** que funciona de punta a punta contra **n8n real**, MariaDB, Mailpit y un portal de tickets simulado.
+Portal web (Next.js 16 + React 19) para gestionar y ejecutar automatizaciones con roles, horarios, prerrequisitos, reintentos y notificaciones, con un módulo **“Topes Roaming”** (5 automatizaciones) que funciona de punta a punta contra **n8n real**, MariaDB, Mailpit y un portal de tickets simulado.
+
+> **v0.5 (2026-12-10):** limpieza del catálogo — solo quedan las 5 automatizaciones con webhook real a n8n; "Mi trabajo" (Hoy/Semana) para el operador con colores de estado; "Le toca a tu equipo hoy" para el coordinador.
 
 - **Stack:** Next.js 16 (App Router, Turbopack) · React 19 · TypeScript · Tailwind 4 · better-sqlite3 (portal) · mysql2 (topes) · auth propia (cookie httpOnly + sesiones en BD).
 - **Sistema operativo de referencia:** Windows (los scripts de setup son PowerShell). El portal en sí corre en cualquier SO con Node.
